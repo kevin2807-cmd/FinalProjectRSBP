@@ -7,12 +7,14 @@ import matplotlib.pyplot as plt
 from streamlit_agraph import agraph, Node, Edge, Config
 
 # --- 1. Konfigurasi Database ---
-URI = "neo4j+s://4a91cab0.databases.neo4j.io" 
+URI = "neo4j+s://4a91cab0.databases.neo4j.io"
 AUTH = ("neo4j", "jrd0pu8cC761yP7JckxDy8pE9breiznLED57K2DQh6E")
+
 
 @st.cache_resource
 def get_driver():
     return GraphDatabase.driver(URI, auth=AUTH)
+
 
 def run_query(query, params=None):
     driver = get_driver()
@@ -20,8 +22,10 @@ def run_query(query, params=None):
         result = session.run(query, params)
         return [record.data() for record in result]
 
+
 # --- 2. UI Layout & Styling ---
-st.set_page_config(page_title="Amazon Fine Food Graph", layout="wide", page_icon="🍔")
+st.set_page_config(page_title="Amazon Fine Food Graph",
+                   layout="wide", page_icon="🍔")
 
 # Inisialisasi Session State untuk menyimpan pilihan Top 10
 if 'selected_product_id' not in st.session_state:
@@ -36,7 +40,7 @@ st.markdown("""
         color: #FF9900;
         margin-bottom: 10px;
     }
-    
+
     /* Styling Card Produk */
     div.product-card {
         background-color: #262730;
@@ -51,7 +55,7 @@ st.markdown("""
         justify-content: space-between;
         transition: transform 0.2s;
     }
-    
+
     div.product-card:hover {
         border-color: #FF9900;
         transform: scale(1.02);
@@ -89,7 +93,7 @@ st.markdown("""
         display: inline-block;
         margin-top: 5px;
     }
-    
+
     /* Tombol Streamlit agar pas lebar penuh */
     div.stButton > button {
         width: 100%;
@@ -100,33 +104,36 @@ st.markdown("""
 
 # Sidebar
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg", width=150)
-    
+    st.image(
+        "https://upload.wikimedia.org/wikipedia/commons/a/a9/Amazon_logo.svg", width=150)
+
     st.markdown("### 🎯 Tujuan Analisis")
     st.info("Pilih apa yang ingin Anda cari dari data review.")
-    
+
     # 1. Mode Analisis
     analysis_mode = st.radio(
         "Saya ingin melihat:",
-        ["🔍 Semua Data (Overview)", "⚠️ Keluhan Pelanggan (Negatif)", "❤️ Testimoni Terbaik (Positif)"],
+        ["🔍 Semua Data (Overview)", "❤️ Testimoni Terbaik (Positif)",
+         "⚠️ Keluhan Pelanggan (Negatif)"],
         index=0
     )
-    
+
     st.markdown("---")
-    
+
     # 2. Filter Kualitas
     st.markdown("### 🛠️ Pengaturan Data")
-    high_quality_only = st.toggle("Hanya tampilkan prediksi AI yang 'Sangat Yakin'", value=True)
-    
+    high_quality_only = st.toggle(
+        "Hanya tampilkan prediksi AI yang 'Sangat Yakin'", value=True)
+
     min_confidence = 0.85 if high_quality_only else 0.0
-    
+
     # 3. Kepadatan Data
     data_density = st.select_slider(
         "Kepadatan Visualisasi Graph:",
         options=["Ringkas (Cepat)", "Sedang", "Detail (Berat)"],
         value="Sedang"
     )
-    
+
     limit_map = {"Ringkas (Cepat)": 15, "Sedang": 30, "Detail (Berat)": 60}
     limit_nodes = limit_map[data_density]
 
@@ -134,8 +141,10 @@ with st.sidebar:
     st.caption(f"Config: Conf > {min_confidence} | Max {limit_nodes} Nodes")
 
 # Header Utama
-st.markdown("<h1 class='main-header'>🍔 Amazon Fine Food Knowledge Graph</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align: center;'>Analisis sentimen mendalam berbasis relasi data Graph</p>", unsafe_allow_html=True)
+st.markdown("<h1 class='main-header'>🍔 Amazon Fine Food Knowledge Graph</h1>",
+            unsafe_allow_html=True)
+st.markdown("<p style='text-align: center;'>Analisis sentimen berbasis relasi data Graph</p>",
+            unsafe_allow_html=True)
 st.divider()
 
 # --- 3. Bagian Top 10 (Updated: Bisa Diklik) ---
@@ -147,14 +156,14 @@ MATCH ()-[r:REVIEWED]->()
 WITH avg(CASE WHEN r.sentiment = 'Positive' THEN 1.0 ELSE 0.0 END) AS Global_Avg
 
 MATCH ()-[r:REVIEWED]->(p:Product)
-WITH p, Global_Avg, 
-     count(r) AS v,          
-     avg(CASE WHEN r.sentiment = 'Positive' THEN 1.0 ELSE 0.0 END) AS R  
+WITH p, Global_Avg,
+     count(r) AS v,
+     avg(CASE WHEN r.sentiment = 'Positive' THEN 1.0 ELSE 0.0 END) AS R
 
-WITH p, v, R, 50 AS m, Global_Avg 
+WITH p, v, R, 50 AS m, Global_Avg
 
-RETURN p.id AS ProductID, 
-       p.ProductName AS ProductName, 
+RETURN p.id AS ProductID,
+       p.ProductName AS ProductName,
        ( (v * R) + (m * Global_Avg) ) / (v + m) AS Weighted_Score,
        v AS Total_Review
 ORDER BY Weighted_Score DESC
@@ -163,20 +172,21 @@ LIMIT 10
 
 try:
     results = run_query(top_5_query)
-    
+
     if results:
         # Loop per 5 item
         for i in range(0, len(results), 5):
             cols = st.columns(5)
             batch = results[i:i+5]
-            
+
             for idx, item in enumerate(batch):
                 with cols[idx]:
-                    name = str(item['ProductName']) if item['ProductName'] else "Unknown Product"
+                    name = str(
+                        item['ProductName']) if item['ProductName'] else "Unknown Product"
                     reviews = item['Total_Review']
                     score = item['Weighted_Score']
-                    pid = item['ProductID'] # Ambil ID untuk tombol
-                    
+                    pid = item['ProductID']  # Ambil ID untuk tombol
+
                     # HTML Card
                     st.markdown(f"""
                     <div class="product-card">
@@ -190,11 +200,12 @@ try:
                         </div>
                     </div>
                     """, unsafe_allow_html=True)
-                    
+
                     # TAMBAHAN: Tombol Aksi
                     if st.button("📊 Lihat Statistik", key=f"btn_{pid}"):
-                        st.session_state['selected_product_id'] = pid # Simpan ID ke Session
-                        st.rerun() # Refresh halaman agar bawah update
+                        # Simpan ID ke Session
+                        st.session_state['selected_product_id'] = pid
+                        st.rerun()  # Refresh halaman agar bawah update
 
     else:
         st.warning("Data tidak ditemukan.")
@@ -209,9 +220,10 @@ st.subheader("🔍 Deep Dive Analysis")
 
 col_search_1, col_search_2 = st.columns([2, 1])
 with col_search_1:
-    search_term = st.text_input("Cari Produk (Nama atau ID):", placeholder="Contoh: Chips, Coffee, atau B001E4KFG0")
+    search_term = st.text_input(
+        "Cari Produk (Nama atau ID):", placeholder="Contoh: Chips, Coffee, atau B001E4KFG0")
 
-# Logic Pemilihan Produk: 
+# Logic Pemilihan Produk:
 # Prioritas 1: Jika user sedang Search manual.
 # Prioritas 2: Jika user baru saja klik tombol Top 10 (ambil dari session state).
 selected_product_id = None
@@ -224,16 +236,18 @@ if search_term:
     RETURN p.id AS id, p.ProductName AS title
     LIMIT 20
     """
-    
+
     search_results = run_query(search_query, {'term': search_term})
-    
+
     if search_results:
-        options = {f"{item['title'][:50]}... ({item['id']})": item['id'] for item in search_results}
+        options = {
+            f"{item['title'][:50]}... ({item['id']})": item['id'] for item in search_results}
         st.info(f"Ditemukan {len(search_results)} produk yang cocok.")
-        
-        selected_label = st.selectbox("Pilih Produk untuk Dianalisis:", list(options.keys()))
+
+        selected_label = st.selectbox(
+            "Pilih Produk untuk Dianalisis:", list(options.keys()))
         selected_product_id = options[selected_label]
-        
+
         # Update session state agar sinkron
         st.session_state['selected_product_id'] = selected_product_id
     else:
@@ -245,48 +259,51 @@ else:
 
 # TAHAP 2: Tampilkan Detail
 if selected_product_id:
-    
+
     # Base Query
     base_query = """
     MATCH (u:User)-[r:REVIEWED]->(p:Product)
-    WHERE p.id = $pid 
+    WHERE p.id = $pid
     """
-    
+
     if analysis_mode == "⚠️ Keluhan Pelanggan (Negatif)":
         base_query += " AND r.sentiment = 'Negative' "
     elif analysis_mode == "❤️ Testimoni Terbaik (Positif)":
         base_query += " AND r.sentiment = 'Positive' "
-    
+
     final_query = base_query + """
     RETURN p.id AS ProductID, p.ProductName AS ProductName,
-           r.sentiment AS Sentiment, r.confidence_level AS Confidence, 
+           r.sentiment AS Sentiment, r.confidence_level AS Confidence,
            r.cleanedText AS ReviewText, u.id AS UserID
     LIMIT $limit
     """
-    
+
     with st.spinner('Sedang menganalisis detail produk...'):
         data = run_query(final_query, {
-            'pid': selected_product_id, 
+            'pid': selected_product_id,
             'min_conf': min_confidence,
-            'limit': 100 
+            'limit': 100
         })
-    
+
     if data:
         df = pd.DataFrame(data)
-        
+
         # Fix Data Type agar tidak error saat .mean()
-        df['Confidence'] = pd.to_numeric(df['Confidence'], errors='coerce').fillna(0.0)
-        
+        df['Confidence'] = pd.to_numeric(
+            df['Confidence'], errors='coerce').fillna(0.0)
+
         product_name = df['ProductName'].iloc[0]
-        
-        st.markdown(f"## 📦 Analisis: <span style='color:#FF9900'>{product_name}</span>", unsafe_allow_html=True)
-        
+
+        st.markdown(
+            f"## 📦 Analisis: <span style='color:#FF9900'>{product_name}</span>", unsafe_allow_html=True)
+
         if analysis_mode == "⚠️ Keluhan Pelanggan (Negatif)":
             st.error(f"Fokus: Keluhan Pelanggan ({len(df)} data)")
         elif analysis_mode == "❤️ Testimoni Terbaik (Positif)":
             st.success(f"Fokus: Testimoni Positif ({len(df)} data)")
 
-        tab1, tab2, tab3 = st.tabs(["📊 Statistik", "🕸️ Network Graph", "☁️ Word Cloud"])
+        tab1, tab2, tab3 = st.tabs(
+            ["📊 Statistik", "🕸️ Network Graph", "☁️ Word Cloud"])
 
         # TAB 1: Statistik
         with tab1:
@@ -295,11 +312,12 @@ if selected_product_id:
                 st.markdown("#### Ringkasan")
                 positive_count = len(df[df['Sentiment'] == 'Positive'])
                 total_count = len(df)
-                pos_ratio = (positive_count / total_count) * 100 if total_count > 0 else 0
-                
+                pos_ratio = (positive_count / total_count) * \
+                    100 if total_count > 0 else 0
+
                 # Menghitung Rata-rata (Fix untuk screenshot error)
                 avg_confidence = df['Confidence'].mean() * 100
-                
+
                 st.metric("Total Sample Review", f"{total_count}")
                 st.metric("Sentimen Positif", f"{pos_ratio:.1f}%")
                 st.metric("Confidence Level", f"{avg_confidence:.1f}%")
@@ -307,57 +325,100 @@ if selected_product_id:
             with col2:
                 fig = px.pie(df, names='Sentiment', title='Proporsi Sentimen', hole=0.4,
                              color='Sentiment',
-                             color_discrete_map={'Positive':'#00CC96', 'Negative':'#EF553B', 'Neutral':'#AB63FA'})
+                             color_discrete_map={'Positive': '#00CC96', 'Negative': '#EF553B', 'Neutral': '#AB63FA'})
                 st.plotly_chart(fig, use_container_width=True)
-                
+
             with st.expander("📄 Lihat Data Mentah Review"):
-                st.dataframe(df[['UserID', 'Sentiment', 'Confidence', 'ReviewText']], use_container_width=True)
+                st.dataframe(
+                    df[['UserID', 'Sentiment', 'Confidence', 'ReviewText']], use_container_width=True)
 
         # TAB 2: Graph
         with tab2:
-            st.info(f"Visualisasi interaktif relasi User ke Produk (Max {limit_nodes} nodes)")
+            st.info(
+                f"Visualisasi interaktif relasi User ke Produk (Max {limit_nodes} nodes)")
             nodes = []
             edges = []
-            nodes.append(Node(id="CENTER", label="PRODUCT", size=30, shape="diamond", color="#FF9900"))
-            
+            nodes.append(Node(id="CENTER", label=str(df['ProductName'].iloc[0])[:10] + "..",
+                         size=30, shape="diamond", color="#FF9900"))
+
             subset_df = df.head(limit_nodes)
             for _, row in subset_df.iterrows():
                 edge_color = "#00CC96" if row['Sentiment'] == "Positive" else "#EF553B"
-                nodes.append(Node(id=row['UserID'], label="", size=10, shape="dot", color="#FAFAFA"))
-                edges.append(Edge(source=row['UserID'], target="CENTER", color=edge_color))
-            
-            config = Config(width="100%", height=500, directed=True, nodeHighlightBehavior=True, highlightColor="#F7A7A6", collapsible=False)
+                nodes.append(
+                    Node(id=row['UserID'], label=f"User\n{row['UserID'][:5]}..", size=10, shape="dot", color="#FAFAFA"))
+                edges.append(
+                    Edge(source=row['UserID'], target="CENTER", color=edge_color))
+
+            config = Config(width="100%", height=500, directed=True,
+                            nodeHighlightBehavior=True, highlightColor="#F7A7A6", collapsible=False)
+
             agraph(nodes=nodes, edges=edges, config=config)
 
         # TAB 3: Word Cloud
         with tab3:
-            c1, c2 = st.columns(2)
-            with c1:
+            count_positive = len(df[df['Sentiment'] == 'Positive'])
+            count_negative = len(df[df['Sentiment'] == 'Negative'])
+            if count_negative == 0:
                 st.success("Review Positif")
-                pos_text = " ".join(df[df['Sentiment'] == 'Positive']['ReviewText'].astype(str))
+                pos_text = " ".join(
+                    df[df['Sentiment'] == 'Positive']['ReviewText'].astype(str))
                 if len(pos_text) > 5:
-                    wc = WordCloud(width=400, height=300, background_color='black', colormap='Greens').generate(pos_text)
-                    plt.figure(figsize=(5,4), facecolor='k')
+                    wc = WordCloud(
+                        width=600, height=300, background_color='black', colormap='Greens').generate(pos_text)
+                    plt.figure(figsize=(5, 4), facecolor='k')
                     plt.imshow(wc, interpolation='bilinear')
                     plt.axis('off')
                     st.pyplot(plt)
                 else:
                     st.caption("Data kata positif tidak cukup.")
-
-            with c2:
+            if count_positive == 0:
                 st.error("Review Negatif")
-                neg_text = " ".join(df[df['Sentiment'] == 'Negative']['ReviewText'].astype(str))
+                neg_text = " ".join(
+                    df[df['Sentiment'] == 'Negative']['ReviewText'].astype(str))
                 if len(neg_text) > 5:
-                    wc = WordCloud(width=400, height=300, background_color='black', colormap='Reds').generate(neg_text)
-                    plt.figure(figsize=(5,4), facecolor='k')
+                    wc = WordCloud(
+                        width=600, height=300, background_color='black', colormap='Reds').generate(neg_text)
+                    plt.figure(figsize=(5, 4), facecolor='k')
                     plt.imshow(wc, interpolation='bilinear')
                     plt.axis('off')
                     st.pyplot(plt)
                 else:
                     st.caption("Data kata negatif tidak cukup.")
-                    
+            elif count_positive > 0 and count_negative > 0:
+                c1, c2 = st.columns(2)
+                with c1:
+                    st.success("Review Positif")
+                    pos_text = " ".join(
+                        df[df['Sentiment'] == 'Positive']['ReviewText'].astype(str))
+                    if len(pos_text) > 5:
+                        wc = WordCloud(
+                            width=400, height=300, background_color='black', colormap='Greens').generate(pos_text)
+                        plt.figure(figsize=(5, 4), facecolor='k')
+                        plt.imshow(wc, interpolation='bilinear')
+                        plt.axis('off')
+                        st.pyplot(plt)
+                    else:
+                        st.caption("Data kata positif tidak cukup.")
+
+                with c2:
+                    st.error("Review Negatif")
+                    neg_text = " ".join(
+                        df[df['Sentiment'] == 'Negative']['ReviewText'].astype(str))
+                    if len(neg_text) > 5:
+                        wc = WordCloud(
+                            width=400, height=300, background_color='black', colormap='Reds').generate(neg_text)
+                        plt.figure(figsize=(5, 4), facecolor='k')
+                        plt.imshow(wc, interpolation='bilinear')
+                        plt.axis('off')
+                        st.pyplot(plt)
+                    else:
+                        st.caption("Data kata negatif tidak cukup.")
     else:
-        st.warning("Tidak ada review detail yang ditemukan untuk produk ini dengan filter saat ini.")
+        st.warning(
+            "Tidak ada review detail yang ditemukan untuk produk ini dengan filter saat ini.")
 
 elif not search_term and not selected_product_id:
     st.info("👈 Silakan cari produk atau klik tombol 'Lihat Statistik' pada Top Produk di atas.")
+
+st.markdown("---")
+st.caption("© 2025 Kelompok 4 - Final Project RSBP")
